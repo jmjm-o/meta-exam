@@ -43,10 +43,63 @@ footer{padding:30px 0;color:#8290a2;font-size:12px;border-top:1px solid var(--li
 <div class="field"><label for="interest">관심 서비스 *</label><select id="interest" name="interest" required><option value="">선택해 주세요</option><option>정기 안부 확인</option><option>생활 도움 및 지역메이트</option><option>위기 대응·안전 연결</option><option>지역메이트 활동 참여</option><option>기관 협력 및 도입 문의</option></select></div>
 <div class="field full"><label for="message">추가로 전하고 싶은 내용</label><textarea id="message" name="message" placeholder="필요한 도움이나 문의 사항을 자유롭게 적어주세요."></textarea></div>
 </div><label class="checkline"><input type="checkbox" id="agree" required><span>신청 상담을 위한 개인정보 수집·이용에 동의합니다. (이름, 연락처, 지역, 신청 내용 / 상담 목적 / 목적 달성 후 파기) *</span></label>
-<button class="btn submit" type="submit">참여 신청서 제출하기</button><div class="success" id="success">샘플 신청이 입력되었습니다. 실제 접수 기능을 사용하려면 Google Sheets·Google Apps Script 또는 폼 서비스와 연결해야 합니다.</div><div class="fine">이 샘플은 실제 개인정보를 서버로 전송하거나 저장하지 않습니다.</div></form></div></div></section>
+<button class="btn submit" type="submit">참여 신청서 제출하기</button><div class="success" id="success">신청 정보 전송 요청이 완료되면 이곳에 안내 메시지가 표시됩니다.</div><div class="fine">신청 정보는 Google Apps Script를 통해 지정된 Google Spreadsheet로 전송됩니다. 브라우저 보안 정책상 최종 저장 여부는 관리자 시트에서 확인해 주세요.</div></form></div></div></section>
 </main>
 <footer><div class="wrap"><b>LOCAL MATE</b><span>© 2026 LOCAL MATE. Landing page sample.</span><span>문의: 운영 주체 연락처 입력 예정</span></div></footer>
 <script>
-document.getElementById('applyForm').addEventListener('submit',function(e){e.preventDefault();if(!this.reportValidity())return;document.getElementById('success').style.display='block';document.getElementById('success').scrollIntoView({behavior:'smooth',block:'nearest'});});
+const LOCAL_MATE_API = 'https://script.google.com/macros/s/AKfycbxRwN-zLRLviheU2YH25KoM090gdl-u5H7aQ35wJ-S2u2OaLzxIoMFa4-vyduI92i5c1g/exec';
+
+document.getElementById('applyForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+
+  if (!this.reportValidity()) return;
+
+  const form = this;
+  const submitButton = form.querySelector('button[type="submit"]');
+  const successBox = document.getElementById('success');
+
+  const payload = {
+    name: form.elements.name.value.trim(),
+    phone: form.elements.phone.value.trim(),
+    role: form.elements.role.value,
+    age: form.elements.age.value,
+    region: form.elements.region.value.trim(),
+    interest: form.elements.interest.value,
+    message: form.elements.message.value.trim(),
+    agree: document.getElementById('agree').checked
+  };
+
+  submitButton.disabled = true;
+  submitButton.textContent = '신청 정보 전송 중...';
+  successBox.style.display = 'none';
+
+  try {
+    // Apps Script 웹 앱으로 JSON POST 전송
+    // no-cors 모드에서는 브라우저가 응답 본문을 공개하지 않으므로
+    // 실제 저장 여부는 연결된 Google Sheet에서 최종 확인해야 합니다.
+    await fetch(LOCAL_MATE_API, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    successBox.textContent =
+      '신청 정보 전송 요청을 완료했습니다. 담당자가 내용을 확인한 뒤 안내드릴 예정입니다. 접수 여부는 운영자용 구글시트에서 최종 확인됩니다.';
+    successBox.style.display = 'block';
+    form.reset();
+    successBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  } catch (error) {
+    successBox.textContent =
+      '전송 중 문제가 발생했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
+    successBox.style.display = 'block';
+  } finally {
+    submitButton.disabled = false;
+    submitButton.textContent = '참여 신청서 제출하기';
+  }
+});
 </script>
 </body></html>
